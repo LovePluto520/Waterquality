@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ocean.waterquality.mapper.WaterQualityMapper">
+
+    <resultMap id="BaseResultMap" type="com.ocean.waterquality.entity.WaterQuality">
+        <id column="id" property="id"/>
+        <result column="sea_area" property="seaArea"/>
+        <result column="province" property="province"/>
+        <result column="city" property="city"/>
+        <result column="station_code" property="stationCode"/>
+        <result column="longitude" property="longitude"/>
+        <result column="latitude" property="latitude"/>
+        <result column="monitor_time" property="monitorTime"/>
+        <result column="ph" property="ph"/>
+        <result column="dissolved_oxygen" property="dissolvedOxygen"/>
+        <result column="chemical_oxygen_demand" property="chemicalOxygenDemand"/>
+        <result column="inorganic_nitrogen" property="inorganicNitrogen"/>
+        <result column="active_phosphate" property="activePhosphate"/>
+        <result column="petroleum" property="petroleum"/>
+        <result column="water_quality_category" property="waterQualityCategory"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectByConditionWithPaging" resultMap="BaseResultMap">
+        SELECT * FROM water_quality
+        WHERE 1=1
+        <if test="seaArea != null and seaArea != ''">
+            AND sea_area = #{seaArea}
+        </if>
+        <if test="province != null and province != ''">
+            AND province = #{province}
+        </if>
+        <if test="year != null and year != ''">
+            AND YEAR(monitor_time) = #{year}
+        </if>
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByCondition" resultType="int">
+        SELECT COUNT(*) FROM water_quality
+        WHERE 1=1
+        <if test="seaArea != null and seaArea != ''">
+            AND sea_area = #{seaArea}
+        </if>
+        <if test="province != null and province != ''">
+            AND province = #{province}
+        </if>
+        <if test="year != null and year != ''">
+            AND YEAR(monitor_time) = #{year}
+        </if>
+    </select>
+
+</mapper>

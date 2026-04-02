@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>海洋水质监测数据下载及可视化系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        .header {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .search-form {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .data-table {
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .download-btn {
+            margin-top: 20px;
+        }
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="header text-center">
+            <h1>海水水质监测信息公开系统</h1>
+        </div>
+        
+        <form class="search-form" method="post" action="/search" onsubmit="showLoading()">
+            <input type="hidden" name="page" value="1">
+            <div class="row align-items-end">
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="year">年份:</label>
+                        <select class="form-control" id="year" name="year">
+                            <option value="" th:selected="${year == null}">全部</option>
+                            <option th:each="yearItem : ${years}" th:value="${yearItem}" th:selected="${year == yearItem}" th:text="${yearItem}"></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="seaArea">海区:</label>
+                        <select class="form-control" id="seaArea" name="seaArea">
+                            <option value="" th:selected="${seaArea == null}">全部</option>
+                            <option th:each="seaAreaItem : ${seaAreas}" th:value="${seaAreaItem}" th:selected="${seaArea == seaAreaItem}" th:text="${seaAreaItem}"></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="province">区域:</label>
+                        <select class="form-control" id="province" name="province">
+                            <option value="" th:selected="${province == null}">全部</option>
+                            <option th:each="provinceItem : ${provinces}" th:value="${provinceItem}" th:selected="${province == provinceItem}" th:text="${provinceItem}"></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label for="city">城市:</label>
+                        <select class="form-control" id="city" name="city">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary w-100">查询</button>
+                </div>
+                <div class="col-md-1">
+                    <button type="button" class="btn btn-success w-100" onclick="exportData()">导出</button>
+                </div>
+            </div>
+        </form>
+        
+        <!-- 加载状态指示器 -->
+        <div id="loading" class="text-center" style="display: none; margin-bottom: 20px;">
+            <div class="spinner-border" role="status">
+                <span class="sr-only">加载中...</span>
+            </div>
+            <p class="mt-2">数据加载中，请稍候...</p>
+        </div>
+        
+        <div class="data-table">
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered">
+                    <thead class="bg-primary text-white">
+                        <tr>
+                            <th>海区</th>
+                            <th>省份</th>
+                            <th>城市</th>
+                            <th>点位编码</th>
+                            <th>实测经度</th>
+                            <th>实测纬度</th>
+                            <th>监测时间</th>
+                            <th>pH</th>
+                            <th>溶解氧气</th>
+                            <th>化学需氧量</th>
+                            <th>无机氮</th>
+                            <th>活性磷酸盐</th>
+                            <th>石油类</th>
+                            <th>水质类别</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="item : ${data}" class="data-row" style="display: none;">
+                            <td th:text="${item.seaArea}"></td>
+                            <td th:text="${item.province}"></td>
+                            <td th:text="${item.city}"></td>
+                            <td th:text="${item.stationCode}"></td>
+                            <td th:text="${item.longitude}"></td>
+                            <td th:text="${item.latitude}"></td>
+                            <td th:text="${item.monitorTime}"></td>
+                            <td th:text="${item.ph}"></td>
+                            <td th:text="${item.dissolvedOxygen}"></td>
+                            <td th:text="${item.chemicalOxygenDemand}"></td>
+                            <td th:text="${item.inorganicNitrogen}"></td>
+                            <td th:text="${item.activePhosphate}"></td>
+                            <td th:text="${item.petroleum}"></td>
+                            <td th:text="${item.waterQualityCategory}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="text-center mt-3" id="loadMoreContainer" style="display: none;">
+                <button type="button" class="btn btn-primary" onclick="loadMore()">加载更多</button>
+            </div>
+        </div>
+        
+        <div class="mt-3">
+            <div class="row">
+                <div class="col-md-6 text-left">
+                    <p>共 <span th:text="${total}"></span> 条记录，每页 <span th:text="${pageSize}"></span> 条，共 <span th:text="${totalPages}"></span> 页</p>
+                </div>
+                <div class="col-md-6 text-right">
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination justify-content-end">
+                            <li class="page-item" th:classappend="${page == 1 ? 'disabled' : ''}">
+                                <a class="page-link" th:href="@{/(page=${page-1},year=${year},seaArea=${seaArea},province=${province},city=${city})}" th:disabled="${page == 1}">上一页</a>
+                            </li>
+                            <li class="page-item" th:each="i : ${#numbers.sequence(1, totalPages)}" th:classappend="${i == page ? 'active' : ''}">
+                                <a class="page-link" th:href="@{/(page=${i},year=${year},seaArea=${seaArea},province=${province},city=${city})}" th:text="${i}"></a>
+                            </li>
+                            <li class="page-item" th:classappend="${page == totalPages ? 'disabled' : ''}">
+                                <a class="page-link" th:href="@{/(page=${page+1},year=${year},seaArea=${seaArea},province=${province},city=${city})}" th:disabled="${page == totalPages}">下一页</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 可视化图表区域 -->
+        <div class="mt-5">
+            <h3>数据可视化</h3>
+            <div class="row">
+                <div class="col-md-6">
+                    <div id="qualityChart" class="chart-container"></div>
+                </div>
+                <div class="col-md-6">
+                    <div id="parameterChart" class="chart-container"></div>
+                </div>
+            </div>
+            <div class="row mt-3">
+                <div class="col-md-12">
+                    <div id="trendChart" class="chart-container"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="download-btn text-center mt-3">
+            <form method="get" action="/download">
+                <input type="hidden" name="year" th:value="${year}">
+                <input type="hidden" name="seaArea" th:value="${seaArea}">
+                <input type="hidden" name="province" th:value="${province}">
+                <input type="hidden" name="city" th:value="${city}">
+                <button type="submit" class="btn btn-success">批量下载数据</button>
+            </form>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function exportData() {
+            const year = document.getElementById('year').value;
+            const seaArea = document.getElementById('seaArea').value;
+            const province = document.getElementById('province').value;
+            const city = document.getElementById('city').value;
+            
+            // 显示加载状态
+            showLoading();
+            
+            // 构建导出URL
+            const params = new URLSearchParams();
+            if (year) params.append('year', year);
+            if (seaArea) params.append('seaArea', seaArea);
+            if (province) params.append('province', province);
+            if (city) params.append('city', city);
+            
+            const url = `/download?${params.toString()}`;
+            
+            // 跳转到导出接口
+            window.location.href = url;
+        }
+        
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+        }
+        
+        // 初始化图表
+        window.onload = function() {
+            // 水质类别分布图表
+            const qualityChart = echarts.init(document.getElementById('qualityChart'));
+            const qualityOption = {
+                title: {
+                    text: '水质类别分布',
+                    left: 'center'
+                },
+                tooltip: {
+                    trigger: 'item'
+                },
+                legend: {
+                    orient: 'vertical',
+                    left: 'left'
+                },
+                series: [
+                    {
+                        name: '水质类别',
+                        type: 'pie',
+                        radius: '50%',
+                        data: [
+                            {value: 300, name: '一类'}, 
+                            {value: 500, name: '二类'},
+                            {value: 200, name: '三类'},
+                            {value: 100, name: '四类'},
+                            {value: 50, name: '劣四类'}
+                        ],
+                        emphasis: {
+                            itemStyle: {
+                                shadowBlur: 10,
+                                shadowOffsetX: 0,
+                                shadowColor: 'rgba(0, 0, 0, 0.5)'
+                            }
+                        }
+                    }
+                ]
+            };
+            qualityChart.setOption(qualityOption);
+            
+            // 水质参数平均值图表
+            const parameterChart = echarts.init(document.getElementById('parameterChart'));
+            const parameterOption = {
+                title: {
+                    text: '水质参数平均值',
+                    left: 'center'
+                },
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {
+                        type: 'shadow'
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['pH', '溶解氧', '化学需氧量', '无机氮', '活性磷酸盐', '石油类']
+                },
+                yAxis: {
+                    type: 'value'
+                },
+                series: [
+                    {
+                        name: '平均值',
+                        type: 'bar',
+                        data: [8.1, 7.5, 1.2, 0.3, 0.02, 0.05],
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                {offset: 0, color: '#83bff6'},
+                                {offset: 0.5, color: '#188df0'},
+                                {offset: 1, color: '#188df0'}
+                            ])
+                        }
+                    }
+                ]
+            };
+            parameterChart.setOption(parameterOption);
+            
+            // 水质趋势图表
+            const trendChart = echarts.init(document.getElementById('trendChart'));
+            const trendOption = {
+                title: {
+                    text: '水质趋势变化',
+                    left: 'center'
+                },
+                tooltip: {
+                    trigger: 'axis'
+                },
+                legend: {
+                    data: ['pH', '溶解氧', '化学需氧量'],
+                    bottom: 0
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '15%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: ['2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025']
+                },
+                yAxis: {
+                    type: 'value'
+                },
+                series: [
+                    {
+                        name: 'pH',
+                        type: 'line',
+                        stack: 'Total',
+                        data: [8.0, 8.1, 8.0, 8.1, 8.2, 8.1, 8.0, 8.1, 8.0]
+                    },
+                    {
+                        name: '溶解氧',
+                        type: 'line',
+                        stack: 'Total',
+                        data: [7.2, 7.3, 7.4, 7.5, 7.6, 7.5, 7.4, 7.5, 7.6]
+                    },
+                    {
+                        name: '化学需氧量',
+                        type: 'line',
+                        stack: 'Total',
+                        data: [1.5, 1.4, 1.3, 1.2, 1.1, 1.2, 1.3, 1.2, 1.1]
+                    }
+                ]
+            };
+            trendChart.setOption(trendOption);
+            
+            // 响应式处理
+            window.addEventListener('resize', function() {
+                qualityChart.resize();
+                parameterChart.resize();
+                trendChart.resize();
+            });
+            
+            // 初始化懒加载
+            initLazyLoad();
+        };
+        
+        function initLazyLoad() {
+            // 初始加载20条数据
+            loadRows(0, 20);
+        }
+        
+        function loadRows(start, count) {
+            const rows = document.querySelectorAll('.data-row');
+            let loaded = 0;
+            
+            for (let i = start; i < rows.length && loaded < count; i++) {
+                rows[i].style.display = '';
+                loaded++;
+            }
+            
+            // 检查是否还有更多数据
+            if (start + count < rows.length) {
+                document.getElementById('loadMoreContainer').style.display = 'block';
+            } else {
+                document.getElementById('loadMoreContainer').style.display = 'none';
+            }
+        }
+        
+        let currentIndex = 0;
+        const loadCount = 20;
+        
+        function loadMore() {
+            currentIndex += loadCount;
+            loadRows(currentIndex, loadCount);
+        }
+    </script>
+</body>
+</html>
