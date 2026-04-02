@@ -3,9 +3,16 @@ package com.ocean.waterquality.controller;
 import com.ocean.waterquality.entity.WaterQuality;
 import com.ocean.waterquality.mapper.WaterQualityMapper;
 import com.ocean.waterquality.utils.ResponseUtils;
+import com.alibaba.excel.EasyExcel;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -99,5 +106,69 @@ public class WaterQualityController {
     public Map<String, Object> getStationCodes() {
         var stationCodes = waterQualityMapper.selectDistinctStationCodes();
         return ResponseUtils.success(stationCodes);
+    }
+
+    @PostMapping("/export")
+    public void export(@RequestBody Map<String, Object> request, HttpServletResponse response) throws IOException {
+        String seaArea = (String) request.getOrDefault("seaArea", "");
+        String province = (String) request.getOrDefault("province", "");
+        String year = (String) request.getOrDefault("year", "");
+        String format = (String) request.getOrDefault("format", "excel");
+        String mode = (String) request.getOrDefault("mode", "all");
+        
+        // 查询数据
+        List<WaterQuality> data;
+        if ("current".equals(mode)) {
+            // 当前页模式，使用默认分页参数
+            int offset = 0;
+            int pageSize = 50;
+            data = waterQualityMapper.selectByConditionWithPaging(seaArea, province, year, offset, pageSize);
+        } else {
+            // 全部结果模式，查询所有数据
+            data = waterQualityMapper.selectByCondition(seaArea, province, year);
+        }
+        
+        // 设置响应头
+        response.setContentType("application/octet-stream");
+        response.setCharacterEncoding("UTF-8");
+        
+        // 根据格式生成文件
+        if ("excel".equals(format)) {
+            String fileName = URLEncoder.encode("水质监测数据.xlsx", "UTF-8");
+            response.setHeader("Content-disposition", "attachment;filename=" + fileName + ".xlsx");
+            EasyExcel.write(response.getOutputStream(), WaterQuality.class).sheet("水质数据").doWrite(data);
+        } else if ("csv".equals(format)) {
+            String fileName = URLEncoder.encode("水质监测数据.csv", "UTF-8");
+            response.setHeader("Content-disposition", "attachment;filename=" + fileName + ".csv");
+            // 使用 CSV 格式输出
+            try (OutputStreamWriter writer = new OutputStreamWriter(response.getOutputStream(), StandardCharsets.UTF_8)) {
+                // 写入 CSV 表头
+                writer.write("海区,省份,城市,点位编码,实测经度,实测纬度,监测时间,pH,溶解氧,化学需氧量,无机氮,活性磷酸盐,石油类,水质类别\n");
+                // 写入数据
+                for (WaterQuality item : data) {
+                    writer.write(String.format("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+                            item.getSeaArea(),
+                            item.getProvince(),
+                            item.getCity(),
+                            item.getStationCode(),
+                            item.getLongitude(),
+                            item.getLatitude(),
+                            item.getMonitorTime(),
+                            item.getPh(),
+                            item.getDissolvedOxygen(),
+                            item.getChemicalOxygenDemand(),
+                            item.getInorganicNitrogen(),
+                            item.getActivePhosphate(),
+                            item.getPetroleum(),
+                            item.getWaterQualityCategory()));
+                }
+            }
+        } else if ("json".equals(format)) {
+            String fileName = URLEncoder.encode("水质监测数据.json", "UTF-8");
+            response.setHeader("Content-disposition", "attachment;filename=" + fileName + ".json");
+            // 使用 JSON 格式输出
+            ObjectMapper objectMapper = new ObjectMapper();
+            objectMapper.writeValue(response.getOutputStream(), data);
+        }
     }
 }

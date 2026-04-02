@@ -48,6 +48,8 @@ public interface WaterQualityMapper {
     // 使用 XML 配置的动态 SQL
     List<WaterQuality> selectByConditionWithPaging(@Param("seaArea") String seaArea, @Param("province") String province, @Param("year") String year, @Param("offset") int offset, @Param("pageSize") int pageSize);
     
+    List<WaterQuality> selectByCondition(@Param("seaArea") String seaArea, @Param("province") String province, @Param("year") String year);
+    
     int countByCondition(@Param("seaArea") String seaArea, @Param("province") String province, @Param("year") String year);
     
     @Select("SELECT DISTINCT sea_area FROM water_quality ORDER BY sea_area")

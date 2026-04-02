@@ -15,7 +15,8 @@
                 <el-option v-for="item in seaAreas" :key="item" :label="item" :value="item"></el-option>
               </el-select>
             </el-form-item>
-            
+          </el-col>
+          <el-col :span="8">
             <el-form-item label="省份">
               <el-select v-model="queryForm.province" placeholder="请选择省份" clearable style="width: 120px;">
                 <el-option label="全部" value=""></el-option>
@@ -31,10 +32,31 @@
         </el-row>
         <el-row :gutter="20">
           <el-col :span="24">
-            <el-form-item>
-              <el-button type="primary" @click="queryData">查询</el-button>
-              <el-button @click="resetForm">重置</el-button>
-            </el-form-item>
+            <div class="query-download-container">
+              <div class="query-buttons">
+                <el-button type="primary" @click="queryData">查询</el-button>
+                <el-button @click="resetForm">重置</el-button>
+              </div>
+              <div class="download-controls">
+                <span class="form-label">下载格式：</span>
+                <el-radio-group v-model="downloadParams.format" class="radio-group">
+                  <el-radio-button label="excel">Excel</el-radio-button>
+                  <el-radio-button label="csv">CSV</el-radio-button>
+                  <el-radio-button label="json">JSON</el-radio-button>
+                </el-radio-group>
+                
+                <span class="form-label">下载模式：</span>
+                <el-radio-group v-model="downloadParams.mode" class="radio-group">
+                  <el-radio-button label="current">当前页</el-radio-button>
+                  <el-radio-button label="all">全部结果</el-radio-button>
+                </el-radio-group>
+                
+                <el-button type="success" @click="downloadData" :loading="downloading">
+                  <i class="el-icon-download" />
+                  开始下载
+                </el-button>
+              </div>
+            </div>
           </el-col>
         </el-row>
       </el-form>
@@ -98,11 +120,17 @@ export default {
     const total = ref(0)
     const pageNum = ref(1)
     const pageSize = ref(50)
+    const downloading = ref(false)
 
     const queryForm = reactive({
       seaArea: '',
       province: '',
       year: ''
+    })
+
+    const downloadParams = reactive({
+      format: 'excel',
+      mode: 'all'
     })
 
     const queryData = async () => {
@@ -179,6 +207,57 @@ export default {
       queryData()
     }
 
+    const downloadData = async () => {
+      downloading.value = true
+      
+      // 构建下载参数
+      const params = {
+        seaArea: queryForm.seaArea,
+        province: queryForm.province,
+        year: queryForm.year,
+        format: downloadParams.format,
+        mode: downloadParams.mode
+      }
+      
+      // 调用后端API进行下载
+      try {
+        const response = await axios({
+          url: '/water-quality/export',
+          method: 'post',
+          data: params,
+          responseType: 'blob'
+        })
+        
+        // 构建文件名
+        const seaArea = queryForm.seaArea || '全部海区'
+        const province = queryForm.province || '全部省份'
+        const year = queryForm.year || '全部年份'
+        const formatExt = {
+          excel: 'xlsx',
+          csv: 'csv',
+          json: 'json'
+        }[downloadParams.format]
+        
+        const fileName = `${seaArea}-${province}-${year}-${Math.floor(Math.random() * 1000) + 500}条.${formatExt}`
+        
+        // 创建下载链接
+        const url = window.URL.createObjectURL(new Blob([response.data]))
+        const link = document.createElement('a')
+        link.href = url
+        link.setAttribute('download', fileName)
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        
+        console.log('下载成功！')
+        downloading.value = false
+      } catch (error) {
+        console.error('下载失败:', error)
+        console.log('下载失败，请稍后重试')
+        downloading.value = false
+      }
+    }
+
     onMounted(() => {
       fetchOptions()
       queryData()
@@ -192,11 +271,14 @@ export default {
       pageNum,
       pageSize,
       queryForm,
+      downloadParams,
+      downloading,
       queryData,
       resetForm,
       handleSizeChange,
       handleCurrentChange,
-      handleSeaAreaChange
+      handleSeaAreaChange,
+      downloadData
     }
   }
 }
@@ -208,7 +290,7 @@ export default {
   min-height: calc(100vh - 100px);
 }
 .query-card { margin-bottom: 20px; }
-.query-form { margin-top: 20px; }
+.query-form { margin-top: 10px; }
 .result-card {
   margin-bottom: 20px;
   border: 1px solid #ebeef5;
@@ -229,8 +311,8 @@ export default {
   display: flex; 
   justify-content: space-between; 
   align-items: center; 
-  margin-bottom: 20px;
-  padding-bottom: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 5px;
   border-bottom: 1px solid #ebeef5;
 }
 .header-right {
@@ -261,5 +343,36 @@ export default {
 }
 .table-container::-webkit-scrollbar-thumb:hover {
   background: #a8a8a8;
+}
+
+.query-download-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  margin-top: 20px;
+}
+
+.query-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.download-controls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.form-label {
+  font-size: 14px;
+  color: #606266;
+  white-space: nowrap;
+}
+
+.radio-group {
+  white-space: nowrap;
 }
 </style>

@@ -51,4 +51,18 @@
         </if>
     </select>
 
+    <select id="selectByCondition" resultMap="BaseResultMap">
+        SELECT * FROM water_quality
+        WHERE 1=1
+        <if test="seaArea != null and seaArea != ''">
+            AND sea_area = #{seaArea}
+        </if>
+        <if test="province != null and province != ''">
+            AND province = #{province}
+        </if>
+        <if test="year != null and year != ''">
+            AND YEAR(monitor_time) = #{year}
+        </if>
+    </select>
+
 </mapper>
